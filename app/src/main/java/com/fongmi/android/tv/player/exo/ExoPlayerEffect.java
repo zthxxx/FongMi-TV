@@ -44,17 +44,12 @@ public final class ExoPlayerEffect implements PlayerEffect {
 
     @Override
     public boolean supportsVideoEffect() {
-        return player.getVideoEffectsSupport() == ExoPlayer.VIDEO_EFFECTS_SUPPORTED;
+        return false;
     }
 
     @Override
     public int getVideoEffectError() {
-        return switch (player.getVideoEffectsSupport()) {
-            case ExoPlayer.VIDEO_EFFECTS_SUPPORTED -> 0;
-            case ExoPlayer.VIDEO_EFFECTS_UNSUPPORTED_DRM -> R.string.error_video_effect_drm;
-            case ExoPlayer.VIDEO_EFFECTS_UNSUPPORTED_TUNNELING -> R.string.error_video_effect_tunnel;
-            default -> R.string.error_video_effect_unsupported;
-        };
+        return R.string.error_video_effect_unsupported;
     }
 
     @Override
@@ -72,7 +67,7 @@ public final class ExoPlayerEffect implements PlayerEffect {
 
     @Override
     public boolean supportsAudioEffect() {
-        return player.getAudioProcessingSupport() == ExoPlayer.AUDIO_PROCESSING_SUPPORTED && !audioEffectFailed;
+        return false;
     }
 
     @Override
@@ -82,19 +77,12 @@ public final class ExoPlayerEffect implements PlayerEffect {
 
     @Override
     public int getAudioEffectError() {
-        return switch (player.getAudioProcessingSupport()) {
-            case ExoPlayer.AUDIO_PROCESSING_UNAVAILABLE -> 0;
-            case ExoPlayer.AUDIO_PROCESSING_SUPPORTED -> audioEffectFailed ? R.string.error_audio_effect_apply : 0;
-            case ExoPlayer.AUDIO_PROCESSING_UNSUPPORTED_PASSTHROUGH -> R.string.error_audio_effect_passthrough;
-            default -> R.string.error_audio_effect_unsupported;
-        };
+        return R.string.error_audio_effect_unsupported;
     }
 
     @Override
     public void applyAudioEffect() {
-        boolean support = player.getAudioProcessingSupport() == ExoPlayer.AUDIO_PROCESSING_SUPPORTED;
-        if (support) applyAudioConfig(getAudioChannelCount());
-        else clearAudioEffect();
+        clearAudioEffect();
     }
 
     public void clearAudioEffect() {
@@ -111,7 +99,7 @@ public final class ExoPlayerEffect implements PlayerEffect {
 
     @Override
     public boolean supportsSkipSilence() {
-        return player.isSkipSilenceSupported();
+        return true;
     }
 
     @Override

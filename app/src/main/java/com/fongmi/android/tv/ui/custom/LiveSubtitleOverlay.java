@@ -23,7 +23,7 @@ public final class LiveSubtitleOverlay {
         PlayerView previous = host.get();
         if (previous == view) return;
         SubtitleView current = captions.get();
-        if (previous != null && current != null) previous.removeSubtitleView(current);
+        if (previous != null && current != null && previous.getOverlayFrameLayout() != null) previous.getOverlayFrameLayout().removeView(current);
         captions.clear();
         host = new WeakReference<>(view);
         render();
@@ -51,7 +51,7 @@ public final class LiveSubtitleOverlay {
     public void applyStyle() {
         SubtitleView view = captions.get();
         SubtitleSetting.applyStyle(view);
-        if (view != null) view.setBottomPosition(SubtitleSetting.getBottomPosition(secondary));
+        if (view != null) view.setBottomPaddingFraction(Math.clamp(SubtitleSetting.getBottomPosition(secondary), 0.04f, 0.5f));
     }
 
     private void render() {
@@ -63,7 +63,7 @@ public final class LiveSubtitleOverlay {
             current = createCaptions(view);
             captions = new WeakReference<>(current);
         }
-        current.setBottomPosition(SubtitleSetting.getBottomPosition(secondary));
+        current.setBottomPaddingFraction(Math.clamp(SubtitleSetting.getBottomPosition(secondary), 0.04f, 0.5f));
         current.setCues(text.isEmpty() ? List.of() : List.of(new Cue.Builder().setText(text).build()));
     }
 
@@ -71,7 +71,7 @@ public final class LiveSubtitleOverlay {
         SubtitleView captions = new SubtitleView(view.getContext());
         captions.setTag(TAG);
         SubtitleSetting.applyStyle(captions);
-        view.addSubtitleView(captions);
+        if (view.getOverlayFrameLayout() != null) view.getOverlayFrameLayout().addView(captions);
         return captions;
     }
 }

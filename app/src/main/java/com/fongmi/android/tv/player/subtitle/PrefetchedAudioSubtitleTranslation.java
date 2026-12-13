@@ -18,7 +18,7 @@ import androidx.media3.common.util.Util;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.exoplayer.hls.HlsPlaybackTimeline;
 import androidx.media3.exoplayer.source.MediaSource;
-import androidx.media3.extractor.mkv.MatroskaExtractor.CueIndex;
+import androidx.media3.extractor.mkv.CompatCueIndex;
 import androidx.media3.transformer.AudioClipReader;
 import androidx.media3.transformer.ExportException;
 
@@ -62,7 +62,7 @@ public final class PrefetchedAudioSubtitleTranslation {
 
     @Nullable private final Call.Factory calls;
     @Nullable private final BooleanSupplier speechModuleAvailable;
-    @Nullable private CueIndex playbackCueIndex;
+    @Nullable private CompatCueIndex playbackCueIndex;
     @Nullable private Session session;
     private long subtitleOffsetMs;
 
@@ -137,17 +137,17 @@ public final class PrefetchedAudioSubtitleTranslation {
         MediaItem.LocalConfiguration local = item.localConfiguration;
         if (local == null || !MimeTypes.isMatroska(format.containerMimeType)) return item;
         if (!isHttpSource(local.uri)) return item;
-        if (!TextUtils.isEmpty(local.mimeType) && !MimeTypes.APPLICATION_OCTET_STREAM.equals(local.mimeType)) return item;
+        if (!TextUtils.isEmpty(local.mimeType) && !"application/octet-stream".equals(local.mimeType)) return item;
         if (Util.inferContentType(local.uri) != C.CONTENT_TYPE_OTHER || player.getCurrentManifest() != null) return item;
         return item.buildUpon().setMimeType(format.containerMimeType).build();
     }
 
     @Nullable
-    private CueIndex getPlaybackCueIndex(MediaItem item) {
+    private CompatCueIndex getPlaybackCueIndex(MediaItem item) {
         MediaItem.LocalConfiguration local = item.localConfiguration;
         if (local == null || !isHttpSource(local.uri)) return null;
         Uri uri = local.uri;
-        if (playbackCueIndex == null || !playbackCueIndex.uri.equals(uri)) playbackCueIndex = new CueIndex(uri);
+        if (playbackCueIndex == null || !playbackCueIndex.uri.equals(uri)) playbackCueIndex = new CompatCueIndex(uri);
         return playbackCueIndex;
     }
 
@@ -179,7 +179,7 @@ public final class PrefetchedAudioSubtitleTranslation {
         private final MediaItem item;
         private final DataSource.Factory dataSource;
         private final HlsPlaybackTimeline hlsTimeline;
-        @Nullable private final CueIndex cueIndex;
+        @Nullable private final CompatCueIndex cueIndex;
         @Nullable private final File speechCacheDir;
         private final TrackSelectionOverride audioTrack;
         private final int audioChannels;

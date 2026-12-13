@@ -38,18 +38,8 @@ public final class ExoCommand {
         Player player = manager.getPlayer();
         if (player == null || manager.isEmpty()) return Result.UNAVAILABLE;
         switch (parsed.property) {
-            case "video-scale-x", "video-scale-y" -> {
-                if (playerView == null || playerView.getPlayer() != player || playerView.getVideoSurfaceView() == null) return Result.UNAVAILABLE;
-                VideoTransform current = playerView.getVideoTransform();
-                boolean horizontal = parsed.property.equals("video-scale-x");
-                float scale = (float) propertyValue(parsed, horizontal ? current.scaleX : current.scaleY);
-                playerView.setVideoTransform(new VideoTransform(horizontal ? scale : current.scaleX,
-                        horizontal ? current.scaleY : scale, current.panX, current.panY));
-            }
-            case "video-aspect-override" -> {
-                if (playerView == null || playerView.getPlayer() != player || playerView.getVideoSurfaceView() == null) return Result.UNAVAILABLE;
-                float aspectRatio = (float) propertyValue(parsed, playerView.getVideoAspectRatioOverride());
-                playerView.setVideoAspectRatioOverride(aspectRatio);
+            case "video-scale-x", "video-scale-y", "video-aspect-override" -> {
+                return Result.UNSUPPORTED;
             }
             case "seek" -> {
                 if (!player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM) || !player.isCurrentMediaItemSeekable()) return Result.UNAVAILABLE;
@@ -139,7 +129,7 @@ public final class ExoCommand {
     private static Result executeOffset(PlayerManager manager, Player player, Parsed parsed) {
         boolean subtitle = parsed.property.equals("sub-delay");
         if (subtitle && !manager.supportsSubtitleOffsets()) return Result.UNAVAILABLE;
-        if (!subtitle && (!player.isCommandAvailable(Player.COMMAND_SET_AUDIO_OFFSET) || (parsed.mode.equals("add") || parsed.values != null) && !player.isCommandAvailable(Player.COMMAND_GET_AUDIO_OFFSET))) return Result.UNAVAILABLE;
+        if (!subtitle) return Result.UNAVAILABLE;
         SubtitleOffsets subtitles = subtitle ? manager.getSubtitleOffsets() : null;
         long currentOffsetMs = 0;
         if (parsed.mode.equals("add") || parsed.values != null) currentOffsetMs = subtitle ? subtitles.primaryMs : manager.getAudioOffsetMs();

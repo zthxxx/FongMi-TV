@@ -30,6 +30,7 @@ import androidx.media3.exoplayer.text.SubtitleTranscriptSession;
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.extractor.ExtractorsFactory;
+import androidx.media3.extractor.mkv.CompatCueIndex;
 import androidx.media3.extractor.mkv.MatroskaExtractor;
 import androidx.media3.extractor.text.SubtitleParser;
 
@@ -171,42 +172,31 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
     private MediaSource createConcatenatingMediaSource(MediaItem mediaItem, MediaSource.Factory factory, List<ConcatenatingUrl.Segment> segments) {
         ConcatenatingMediaSource2.Builder builder = new ConcatenatingMediaSource2.Builder().setMediaItem(mediaItem);
         for (ConcatenatingUrl.Segment segment : segments) builder.add(factory.createMediaSource(mediaItem.buildUpon().setUri(UriUtil.uri(segment.url())).build()), segment.durationMs());
-        return new WrappingMediaSource(builder.build()) {
-            @Override
-            public SideloadedSubtitleSupport getSideloadedSubtitleSupport() {
-                return SideloadedSubtitleSupport.MEDIA_ITEM_CONFIGURATION;
-            }
-        };
+        return builder.build();
     }
 
     private MediaSource.Factory createMediaSourceFactory(MediaItem mediaItem, SubtitleTranscript transcript) {
-        ExtractorsFactory extractorsFactory = createDefaultExtractorsFactory().setMp4ClearKeys(
-                LocalClearKeyLicense.parse(mediaItem.localConfiguration.drmConfiguration));
+        ExtractorsFactory extractorsFactory = createDefaultExtractorsFactory();
         SubtitleParser.Factory subtitleParserFactory;
-        DefaultMediaSourceFactory.SideloadedSubtitleReplacementListener replacementListener = transcript::replaceExternalSubtitle;
         if (libassPlaybackSession.isAvailable()) {
             LibassPlaybackSession.MediaComponents components = libassPlaybackSession.createMediaComponentsForSource(extractorsFactory, transcript);
             extractorsFactory = components.extractorsFactory;
             subtitleParserFactory = components.subtitleParserFactory;
-            replacementListener = components::replaceExternalSubtitle;
         } else {
             subtitleParserFactory = new SubtitleTranscriptParserFactory(transcript);
         }
         DataSource.Factory dataSourceFactory = createDataSourceFactoryForMediaItem(mediaItem);
-        boolean live = Integer.valueOf(MediaMetadata.MEDIA_TYPE_TV_CHANNEL).equals(mediaItem.mediaMetadata.mediaType);
         MediaSource.Factory factory = new DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
-                .setProgressiveLiveEnabled(live)
-                .setSubtitleParserFactory(subtitleParserFactory)
-                .enableSideloadedSubtitleAddition(transcript::registerExternalSubtitle, replacementListener);
+                .setSubtitleParserFactory(subtitleParserFactory);
         return new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory);
     }
 
-    public static MediaSource.Factory createAudioClipSourceFactory(DataSource.Factory dataSource, @Nullable MatroskaExtractor.CueIndex cueIndex) {
-        var extractors = createDefaultExtractorsFactory().setMatroskaCueIndex(cueIndex);
+    public static MediaSource.Factory createAudioClipSourceFactory(DataSource.Factory dataSource, @Nullable CompatCueIndex cueIndex) {
+        var extractors = createDefaultExtractorsFactory();
         return new ContentTypeResolvingMediaSource.Factory(new DefaultMediaSourceFactory(dataSource, extractors), dataSource);
     }
 
     private static DefaultExtractorsFactory createDefaultExtractorsFactory() {
-        return new DefaultExtractorsFactory().setMatroskaExtractorFlagsForHttpSources(MatroskaExtractor.FLAG_DEFER_SEEK_FOR_CUES);
+        return new DefaultExtractorsFactory();
     }
 }

@@ -19,7 +19,7 @@ import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.Player;
-import androidx.media3.common.PlayerTransferState.PlaybackSettings;
+import androidx.media3.common.CompatPlaybackSettings;
 import androidx.media3.common.Timeline;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
@@ -276,11 +276,11 @@ public class PlayerManager implements ParseCallback {
     }
 
     public List<MediaChapter> getCurrentMediaChapters() {
-        return player.getCurrentMediaChapters();
+        return List.of();
     }
 
     public List<MediaEdition> getCurrentMediaEditions() {
-        return player.getCurrentMediaEditions();
+        return List.of();
     }
 
     public MediaItem getCurrentMediaItem() {
@@ -356,7 +356,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public boolean canPreloadNext() {
-        return PreloadSetting.shouldPreloadNextEpisode() && engine != null && engine.getType() == PlayerEngine.Type.EXO && !player.isCurrentMediaItemLive() && !player.getDiscMenuState().navigationPlaybackOngoing && (spec == null || !IsoDiscPreparation.isIso(MediaItemFactory.from(spec)));
+        return PreloadSetting.shouldPreloadNextEpisode() && engine != null && engine.getType() == PlayerEngine.Type.EXO && !player.isCurrentMediaItemLive() && (spec == null || !IsoDiscPreparation.isIso(MediaItemFactory.from(spec)));
     }
 
     public boolean isPortrait() {
@@ -1309,11 +1309,10 @@ public class PlayerManager implements ParseCallback {
     }
 
     public boolean selectChapter(MediaChapter chapter) {
-        return player.selectChapter(chapter);
+        return false;
     }
 
     public void selectEdition(MediaEdition edition) {
-        player.selectEdition(edition);
     }
 
     public DanmakuConfig getDanmakuConfig() {
@@ -1571,11 +1570,10 @@ public class PlayerManager implements ParseCallback {
     }
 
     public long getTextOffsetMs() {
-        return player.isCommandAvailable(Player.COMMAND_GET_TEXT_OFFSET) ? player.getTextOffsetMs() : 0;
+        return 0;
     }
 
     public void setTextOffsetMs(long offsetMs) {
-        if (player.isCommandAvailable(Player.COMMAND_SET_TEXT_OFFSET)) player.setTextOffsetMs(offsetMs);
     }
 
     public SubtitleOffsets getSubtitleOffsets() {
@@ -1591,11 +1589,10 @@ public class PlayerManager implements ParseCallback {
     }
 
     public long getAudioOffsetMs() {
-        return player.isCommandAvailable(Player.COMMAND_GET_AUDIO_OFFSET) ? player.getAudioOffsetMs() : 0;
+        return 0;
     }
 
     public void setAudioOffsetMs(long offsetMs) {
-        if (player.isCommandAvailable(Player.COMMAND_SET_AUDIO_OFFSET)) player.setAudioOffsetMs(offsetMs);
     }
 
     public void reset() {
@@ -2105,18 +2102,18 @@ public class PlayerManager implements ParseCallback {
         }
     }
 
-    private record PlaybackSnapshot(long positionMs, PlaybackSettings settings, int selectedIsoEditionIndex) {
+    private record PlaybackSnapshot(long positionMs, CompatPlaybackSettings settings, int selectedIsoEditionIndex) {
 
         private static PlaybackSnapshot capture(PlayerManager manager) {
             Player player = manager.player;
-            SubtitleOffsets offsets = player.isCommandAvailable(Player.COMMAND_GET_TEXT_OFFSET) ? manager.getSubtitleOffsets() : null;
-            return new PlaybackSnapshot(manager.getPosition(), PlaybackSettings.fromPlayer(player, offsets), getSelectedIsoEditionIndex(manager, player));
+            SubtitleOffsets offsets = manager.supportsSubtitleOffsets() ? manager.getSubtitleOffsets() : null;
+            return new PlaybackSnapshot(manager.getPosition(), CompatPlaybackSettings.fromPlayer(player, offsets), getSelectedIsoEditionIndex(manager, player));
         }
 
         private static int getSelectedIsoEditionIndex(PlayerManager manager, Player player) {
             int selectedIsoEditionIndex = C.INDEX_UNSET;
             if (manager.spec != null && IsoDiscPreparation.isIso(MediaItemFactory.from(manager.spec))) {
-                for (MediaEdition edition : player.getCurrentMediaEditions()) {
+                for (MediaEdition edition : manager.getCurrentMediaEditions()) {
                     if (edition.selected) {
                         selectedIsoEditionIndex = edition.index;
                         break;
@@ -2166,7 +2163,6 @@ public class PlayerManager implements ParseCallback {
             }
         }
 
-        @Override
         public void onDiscMenuStateChanged(@NonNull DiscMenuState state) {
             if (state.phase == DiscMenuState.PHASE_OPENING) {
                 App.removeCallbacks(runnable);
@@ -2188,12 +2184,10 @@ public class PlayerManager implements ParseCallback {
             if (initialize) callback.onTracksChanged();
         }
 
-        @Override
         public void onMediaChaptersChanged(@NonNull List<MediaChapter> chapters) {
             callback.onMediaOptionsChanged();
         }
 
-        @Override
         public void onMediaEditionsChanged(@NonNull List<MediaEdition> editions) {
             callback.onMediaOptionsChanged();
         }

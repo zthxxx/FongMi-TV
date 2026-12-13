@@ -136,15 +136,11 @@ final class ExoPlayerSession {
 
     void setDolbyVisionOutputPolicy(@DolbyVisionOutputPolicy.Mode int policy) {
         if (dolbyVisionOutputPolicy == policy) return;
-        preloadManager.setDolbyVisionOutputPolicy(policy);
-        player.setDolbyVisionOutputPolicy(policy);
         dolbyVisionOutputPolicy = policy;
     }
 
     void setAudioPassThrough(boolean enabled) {
         if (audioPassThrough == enabled) return;
-        preloadManager.setAudioPassthroughEnabled(enabled);
-        player.setAudioPassthroughEnabled(enabled);
         audioPassThrough = enabled;
     }
 
@@ -274,7 +270,6 @@ final class ExoPlayerSession {
             onPreloadReady(mediaItem);
         }
 
-        @Override
         public void onPreloadPaused(@NonNull MediaItem mediaItem) {
             onPreloadReady(mediaItem);
         }

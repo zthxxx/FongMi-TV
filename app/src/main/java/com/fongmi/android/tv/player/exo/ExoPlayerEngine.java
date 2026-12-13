@@ -74,6 +74,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     private EventLogger eventLogger;
     private PlaySpec preloadSpec;
     private EndTrimMediaSource endingSource;
+    private SubtitleOffsets subtitleOffsets = SubtitleOffsets.ZERO;
 
     public ExoPlayerEngine(Player.Listener listener) {
         this(listener, RealtimeAudioTranslation::openSocket);
@@ -321,32 +322,21 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     public SubtitleAddition addSubtitle(Sub sub, Consumer<Boolean> onCompleted) {
         int state = player.getPlaybackState();
         if (navigation.isStarted() || (state != Player.STATE_READY && state != Player.STATE_BUFFERING)) return SubtitleAddition.REJECTED;
-        return switch (player.getSideloadedSubtitleSupport()) {
-            case DYNAMIC_ADDITION -> addSideloadedSubtitle(sub, onCompleted);
-            case MEDIA_ITEM_CONFIGURATION -> SubtitleAddition.MEDIA_ITEM_CONFIGURATION;
-            case UNAVAILABLE -> SubtitleAddition.REJECTED;
-        };
-    }
-
-    private SubtitleAddition addSideloadedSubtitle(Sub sub, Consumer<Boolean> onCompleted) {
-        MediaItem.SubtitleConfiguration subtitle = MediaItemFactory.buildSubConfig(sub, C.SELECTION_FLAG_AUTOSELECT);
-        return player.addSideloadedSubtitle(subtitle, true, true, group -> onCompleted.accept(group != null)) ? SubtitleAddition.SUBMITTED : SubtitleAddition.REJECTED;
+        return SubtitleAddition.MEDIA_ITEM_CONFIGURATION;
     }
 
     @Override
     public void cancelPendingSubtitleSelection() {
-        player.cancelPendingSideloadedSubtitleSelection();
     }
 
     @Override
     public boolean canAddTranslatedSubtitle() {
-        int state = player.getPlaybackState();
-        return !navigation.isStarted() && (state == Player.STATE_READY || state == Player.STATE_BUFFERING) && player.isCurrentMediaItemSeekable() && !player.isCurrentMediaItemLive() && player.canAddSideloadedSubtitle();
+        return false;
     }
 
     @Override
     public boolean addTranslatedSubtitle(MediaItem.SubtitleConfiguration subtitle, Consumer<@NullableType TrackSelectionOverride> onCompleted) {
-        return player.addSideloadedSubtitle(subtitle, false, group -> onCompleted.accept(group == null ? null : new TrackSelectionOverride(group, 0)));
+        return false;
     }
 
     @Override
@@ -431,7 +421,6 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public void bindPlayerView(PlayerView playerView) {
-        playerView.setBackendPlayer(player);
         subtitles.bindPlayerView(playerView);
     }
 
@@ -457,12 +446,12 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public SubtitleOffsets getSubtitleOffsets() {
-        return player.getSubtitleOffsets();
+        return subtitleOffsets;
     }
 
     @Override
     public void setSubtitleOffsets(SubtitleOffsets offsets) {
-        player.setSubtitleOffsets(offsets);
+        subtitleOffsets = offsets == null ? SubtitleOffsets.ZERO : offsets;
     }
 
     @Override

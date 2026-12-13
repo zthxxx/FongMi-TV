@@ -1,3 +1,7 @@
+# Media3 compat / FFmpeg JNI & reflection
+-keep class androidx.media3.decoder.ffmpeg.** { *; }
+-keep class androidx.media3.ui.PlayerSeekView { *; }
+
 # TV
 -keep class androidx.leanback.widget.** { *; }
 
