@@ -133,6 +133,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private String mEpisodeMeasureEnvKey;
     private int mEpisodeAvailableWidth;
     private int mEpisodeListGeneration;
+    private int mEpisodeMetricsVersion = -1;
     private int mEpisodeFocusToken;
     private boolean mEpisodePendingConfigRefresh;
 
@@ -492,7 +493,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mBinding.episode.setRowHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
         mBinding.episode.setAdapter(mEpisodeAdapter = new EpisodeAdapter(this));
         mBinding.episodeGrid.setHorizontalSpacing(ResUtil.dp2px(8));
-        mBinding.episodeGrid.setVerticalSpacing(ResUtil.dp2px(6));
+        mBinding.episodeGrid.setVerticalSpacing(ResUtil.dp2px(16));
         mBinding.episodeGrid.setNumColumns(EPISODE_GRID_COLUMNS);
         mBinding.episodeGrid.setColumnWidth(0);
         mBinding.episodeGrid.setWindowAlignmentOffsetPercent(15f);
@@ -1046,6 +1047,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mEpisodeMeasureBinding = null;
         mEpisodeListCache.clear();
         mEpisodeMetrics = null;
+        mEpisodeMetricsVersion = -1;
         mBinding.episode.setAdapter(null);
         mBinding.episodeGrid.setAdapter(null);
         mBinding.episode.getRecycledViewPool().clear();
@@ -1057,7 +1059,15 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         cancelPendingEpisodeFocus();
         int available = getEpisodeAvailableWidth();
         mEpisodeAvailableWidth = available;
-        if (reloadAdapter || mEpisodeMetrics == null || !mEpisodeMetrics.matches(items)) mEpisodeMetrics = getEpisodeListMetrics(items);
+        if (mEpisodeMeasureEnvKey != null && !getEpisodeMeasureEnvKey().equals(mEpisodeMeasureEnvKey)) {
+            mEpisodeMeasureBinding = null;
+            mEpisodeListCache.clear();
+            mEpisodeMetrics = null;
+            mEpisodeMetricsVersion = -1;
+        }
+        if (reloadAdapter || mEpisodeMetrics == null || mEpisodeMetricsVersion != mEpisodeAdapter.getVersion()) {
+            mEpisodeMetrics = getEpisodeListMetrics(items);
+        }
         boolean useGrid = items.size() >= 2 && mEpisodeMetrics.avgItemWidth > available / 4;
         if (useGrid && mEpisodeMetrics.rowHeight <= 0) mEpisodeMetrics.rowHeight = measureEpisodeRowHeight(mEpisodeMetrics.titleCounts.keySet());
         BaseGridView active = useGrid ? mBinding.episodeGrid : mBinding.episode;
@@ -1065,10 +1075,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         boolean switched = active.getAdapter() != mEpisodeAdapter;
         mBinding.episode.setVisibility(!items.isEmpty() && !useGrid ? View.VISIBLE : View.GONE);
         mBinding.episodeGrid.setVisibility(!items.isEmpty() && useGrid ? View.VISIBLE : View.GONE);
-        int marginBottom = ResUtil.dp2px(this, useGrid ? 8 : 16);
-        setBottomMargin(mBinding.flag, marginBottom);
-        setBottomMargin(mBinding.quality, marginBottom);
-        setBottomMargin(mBinding.array, marginBottom);
         if (switched) {
             inactive.setAdapter(null);
             active.setAdapter(mEpisodeAdapter);
@@ -1077,7 +1083,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
             mEpisodeAdapter.setLayout(false, 1, ViewGroup.LayoutParams.WRAP_CONTENT, available);
         } else {
             int hSpacing = ResUtil.dp2px(this, 8);
-            int vSpacing = ResUtil.dp2px(this, 6);
+            int vSpacing = ResUtil.dp2px(this, 16);
             mBinding.episodeGrid.setHorizontalSpacing(hSpacing);
             mBinding.episodeGrid.setVerticalSpacing(vSpacing);
             int rows = (items.size() + EPISODE_GRID_COLUMNS - 1) / EPISODE_GRID_COLUMNS;
@@ -1096,6 +1102,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
             syncFocus(active, mEpisodeAdapter::applyLayout);
             active.requestLayout();
         }
+        mEpisodeMetricsVersion = mEpisodeAdapter.getVersion();
         int selected = mEpisodeAdapter.findSelectedPosition();
         if (!reloadAdapter) {
             int target = browsePosition >= 0 && browsePosition < items.size() ? browsePosition : selected;
@@ -1254,12 +1261,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
             if (parent == ancestor) return true;
         }
         return false;
-    }
-
-    private void setBottomMargin(View view, int bottomMargin) {
-        if (!(view.getLayoutParams() instanceof ViewGroup.MarginLayoutParams params) || params.bottomMargin == bottomMargin) return;
-        params.bottomMargin = bottomMargin;
-        view.setLayoutParams(params);
     }
 
     @Override
@@ -2171,6 +2172,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mBinding.scroll.removeCallbacks(mEpisodeRefreshRunnable);
         mEpisodeMeasureBinding = null;
         mEpisodeMetrics = null;
+        mEpisodeMetricsVersion = -1;
         mEpisodeListCache.clear();
         mInput.cancelSeek();
         mClock.release();
