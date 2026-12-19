@@ -1,10 +1,13 @@
 package com.github.catvod.utils;
 
+import android.os.Process;
+
 import com.github.catvod.Runtime;
 
 import java.io.File;
 import java.io.IOException;
 import java.util.Enumeration;
+import java.util.function.BooleanSupplier;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -14,14 +17,19 @@ public final class PackageAbi {
     }
 
     public static String get() {
-        return get(new File(Runtime.context().getApplicationInfo().sourceDir));
+        return get(new File(Runtime.context().getApplicationInfo().sourceDir), Process::is64Bit);
     }
 
     static String get(File file) {
+        return get(file, Process::is64Bit);
+    }
+
+    static String get(File file, BooleanSupplier is64Bit) {
         try (ZipFile apk = new ZipFile(file)) {
             boolean arm64 = hasAbi(apk, "arm64-v8a");
             boolean arm32 = hasAbi(apk, "armeabi-v7a");
-            if (arm64 == arm32) throw new IllegalStateException("Expected one packaged ARM ABI in " + file);
+            if (arm64 && arm32) return is64Bit.getAsBoolean() ? "arm64-v8a" : "armeabi-v7a";
+            if (!arm64 && !arm32) throw new IllegalStateException("Expected at least one packaged ARM ABI in " + file);
             return arm64 ? "arm64-v8a" : "armeabi-v7a";
         } catch (IOException e) {
             throw new IllegalStateException("Unable to read packaged ABI from " + file, e);

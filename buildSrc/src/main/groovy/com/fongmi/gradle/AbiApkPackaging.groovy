@@ -7,6 +7,8 @@ import org.gradle.api.tasks.Copy
 class AbiApkPackaging {
 
     static final Map<String, String> ABI_FLAVORS = [arm64: 'arm64-v8a', arm32: 'armeabi-v7a'].asImmutable()
+    static final String UNIVERSAL_ABI = 'universal'
+    static final List<String> EXCLUDED_NON_ARM_ABIS = ['**/x86/**', '**/x86_64/**'].asImmutable()
     static final List<String> PYTHON_LIBRARIES = ['libchaquopy_java.so', 'libcrypto_chaquopy.so', 'libcrypto_python.so', 'libpython3.10.so', 'libpython3.so', 'libsqlite3_chaquopy.so', 'libsqlite3_python.so', 'libssl_chaquopy.so', 'libssl_python.so'].asImmutable()
     static final List<String> THUNDER_LIBRARIES = ['libxl_stat.so', 'libxl_thunder_sdk.so'].asImmutable()
     static final List<String> MPV_LIBRARIES = ['libmpv.so', 'libplayer.so'].asImmutable()
@@ -45,6 +47,10 @@ class AbiApkPackaging {
 
     private static String configureOutput(def variant, String device, def output) {
         def abi = output.filters.find { it.filterType.toString() == 'ABI' }?.identifier
+        if (abi == null) {
+            output.outputFileName.set(hostFileName(device, UNIVERSAL_ABI, variant.buildType))
+            return UNIVERSAL_ABI
+        }
         if (!ABI_FLAVORS.containsValue(abi)) throw new GradleException("Missing or unsupported ABI for ${variant.name}")
         output.outputFileName.set(hostFileName(device, abi, variant.buildType))
         return abi
@@ -52,12 +58,14 @@ class AbiApkPackaging {
 
     private static void configureNativeLibraries(Project project, def variant, List<String> abis) {
         variant.packaging.jniLibs.excludes.addAll((THUNDER_LIBRARIES + MPV_LIBRARIES + [RUNTIME_PROFILES.nodejs.library, RUNTIME_PROFILES.quickjs.library]).collect { "**/${it}".toString() })
+        variant.packaging.jniLibs.excludes.addAll(EXCLUDED_NON_ARM_ABIS)
         variant.packaging.jniLibs.keepDebugSymbols.add('**/libc++_shared.so')
         if (project.file('libs/lib-mpvplayer-release.aar').exists() && project.file('libs/lib-decoder-ffmpeg-release.aar').exists()) {
+            def concreteAbis = abis.findAll { it != UNIVERSAL_ABI }
             def validation = project.tasks.register("verify${variant.name.capitalize()}MpvNative", VerifyMpvNativeTask) { task ->
                 task.mpvArchive.set(project.layout.projectDirectory.file('libs/lib-mpvplayer-release.aar'))
                 task.ffmpegArchive.set(project.layout.projectDirectory.file('libs/lib-decoder-ffmpeg-release.aar'))
-                task.abis.set(abis)
+                task.abis.set(concreteAbis)
             }
             project.tasks.matching { it.name == "merge${variant.name.capitalize()}NativeLibs" }.configureEach { it.dependsOn(validation) }
         }

@@ -6,9 +6,34 @@ plugins {
     alias libs.plugins.android.application
 }
 
+def versionProps = new Properties()
+rootProject.file('version.properties').withInputStream {
+    versionProps.load(it)
+}
+def upstreamVersion = versionProps['upstreamVersion']?.trim()
+def upstreamCode = versionProps['upstreamCode']?.trim()?.toInteger()
+def forkId = versionProps['forkId']?.trim()
+def forkRevision = versionProps['revision']?.trim()?.toInteger()
+if (!upstreamVersion || upstreamCode == null || !forkId || forkRevision == null || forkRevision < 1 || forkRevision > 99) {
+    throw new GradleException('Invalid version.properties: expected upstreamVersion, upstreamCode, forkId, and revision in 1..99')
+}
+def computedVersionName = "${upstreamVersion}-${forkId}.${forkRevision}".toString()
+def computedVersionCode = upstreamCode * 100 + forkRevision
+
 def localProps = new Properties()
-rootProject.file('local.properties').withInputStream {
-    localProps.load(it)
+def localPropsFile = rootProject.file('local.properties')
+if (localPropsFile.exists()) {
+    localPropsFile.withInputStream {
+        localProps.load(it)
+    }
+}
+
+def signingStoreFile = System.getenv('ANDROID_STORE_FILE') ?: localProps['storeFile']
+def signingKeyAlias = System.getenv('ANDROID_KEY_ALIAS') ?: localProps['keyAlias']
+def signingStorePassword = System.getenv('ANDROID_STORE_PASSWORD') ?: localProps['storePassword']
+def signingKeyPassword = System.getenv('ANDROID_KEY_PASSWORD') ?: localProps['keyPassword'] ?: signingStorePassword
+def hasReleaseSigning = [signingStoreFile, signingKeyAlias, signingStorePassword, signingKeyPassword].every {
+    it != null && !it.toString().trim().isEmpty()
 }
 
 android {
@@ -17,11 +42,11 @@ android {
     compileSdk libs.versions.compileSdk.get().toInteger()
 
     defaultConfig {
-        applicationId "com.fongmi.android.tv"
+        applicationId "com.fongmi.android.tv.zthxxx"
         minSdk libs.versions.minSdk.get().toInteger()
         targetSdk libs.versions.targetSdk.get().toInteger()
-        versionCode 593
-        versionName "5.9.3"
+        versionCode computedVersionCode
+        versionName computedVersionName
         manifestPlaceholders.runtimeCatalog = providers.gradleProperty('tvRuntimeCatalog').getOrElse('https://github.com/FongMi/Release/releases/download/module/catalog.json')
         javaCompileOptions {
             annotationProcessorOptions {
@@ -46,7 +71,7 @@ android {
             enable = true
             reset()
             include "arm64-v8a", "armeabi-v7a"
-            universalApk = false
+            universalApk = true
         }
     }
 
@@ -62,22 +87,24 @@ android {
     }
 
     signingConfigs {
-        release {
-            storeFile file(localProps['storeFile'])
-            keyAlias localProps['keyAlias']
-            keyPassword localProps['storePassword']
-            storePassword localProps['storePassword']
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(signingStoreFile)
+                keyAlias signingKeyAlias
+                keyPassword signingKeyPassword
+                storePassword signingStorePassword
+            }
         }
     }
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.release
+            if (hasReleaseSigning) signingConfig = signingConfigs.release
         }
         release {
             minifyEnabled = true
             shrinkResources = true
-            signingConfig = signingConfigs.release
+            if (hasReleaseSigning) signingConfig = signingConfigs.release
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
@@ -134,9 +161,8 @@ dependencies {
     implementation "androidx.media3:media3-session:$media3Version"
     implementation "androidx.media3:media3-transformer:$media3Version"
     implementation "androidx.media3:media3-ui:$media3Version"
-    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1") {
-        exclude group: 'androidx.media3'
-    }
+    // Built against Media3 1.11.1; provides FFmpeg audio/video fallback and libass/PGS/VobSub/DVB subtitles.
+    implementation "io.github.anilbeesetti:nextlib-media3ext:1.11.1-0.19.0"
     implementation fileTree(dir: "libs", include: ["*.aar"])
     implementation project(':catvod')
     implementation libs.appcompat
@@ -174,6 +200,7 @@ dependencies {
     annotationProcessor libs.eventbus.annotation.processor
     annotationProcessor libs.glide.compiler
     coreLibraryDesugaring libs.desugar
+    testImplementation libs.junit
 }
 
 if (file('test.gradle').isFile()) apply from: 'test.gradle'

@@ -7,7 +7,6 @@ import androidx.annotation.Nullable;
 import androidx.media3.common.DolbyVisionOutputPolicy;
 import androidx.media3.exoplayer.DecoderManager;
 import androidx.media3.exoplayer.DecoderMode;
-import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.Renderer;
 import androidx.media3.exoplayer.audio.AudioRendererEventListener;
 import androidx.media3.exoplayer.audio.AudioSink;
@@ -15,10 +14,14 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecInfo;
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector;
 import androidx.media3.exoplayer.video.VideoRendererEventListener;
 
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory;
+
 import java.util.ArrayList;
 import java.util.List;
 
-public class FfmpegMotionRenderersFactory extends DefaultRenderersFactory {
+// Extends NextRenderersFactory (io.github.anilbeesetti:nextlib-media3ext:1.11.1-0.19.0) so Media3
+// gets FFmpeg audio/video software fallback plus native libass/PGS/VobSub/DVB subtitle rendering.
+public class FfmpegMotionRenderersFactory extends NextRenderersFactory {
 
     @Nullable private DecoderManager decoderManager;
     private boolean surfaceControlFrameRetentionEnabled;

@@ -5,19 +5,24 @@ import org.json.JSONObject;
 
 public class Github {
 
-    private static final String REPO = "FongMi/Release";
+    private static final String REPO = "zthxxx/FongMi-TV";
+    private static final String FORK_MARKER = "-zthxxx.";
 
     public static String getReleases() {
         return "https://api.github.com/repos/" + REPO + "/releases?per_page=100";
     }
 
     public static JSONObject getUpdate(JSONArray releases, String currentVersion, String filename) {
+        return getUpdate(releases, currentVersion, filename, null);
+    }
+
+    public static JSONObject getUpdate(JSONArray releases, String currentVersion, String filename, String fallbackFilename) {
         int[] latest = version(currentVersion);
-        if (latest == null) throw new IllegalArgumentException("Invalid app version");
+        if (latest == null) throw new IllegalArgumentException("Invalid app version: " + currentVersion);
         JSONObject selected = null;
         for (int i = 0; i < releases.length(); i++) {
             JSONObject release = releases.optJSONObject(i);
-            if (release == null || release.optBoolean("draft") || release.optBoolean("prerelease") || getAsset(release, filename) == null) continue;
+            if (release == null || release.optBoolean("draft") || release.optBoolean("prerelease") || getAsset(release, filename, fallbackFilename) == null) continue;
             int[] candidate = version(release.optString("tag_name"));
             if (candidate == null) continue;
             if (isNewer(candidate, latest)) {
@@ -28,23 +33,40 @@ public class Github {
         return selected;
     }
 
-    private static boolean isNewer(int[] candidate, int[] current) {
+    static boolean isNewer(int[] candidate, int[] current) {
         for (int i = 0; i < current.length; i++) if (candidate[i] != current[i]) return candidate[i] > current[i];
         return false;
     }
 
-    private static int[] version(String tag) {
-        String[] parts = (tag.startsWith("v") ? tag.substring(1) : tag).split("\\.", -1);
+    // Parses upstream "X.Y.Z" and fork SemVer "X.Y.Z-zthxxx.N" (optional leading "v") into [major, minor, patch, revision].
+    static int[] version(String tag) {
+        if (tag == null) return null;
+        String normalized = tag.startsWith("v") ? tag.substring(1) : tag;
+        String base = normalized;
+        int revision = 0;
+        int markerIndex = normalized.indexOf(FORK_MARKER);
+        if (markerIndex >= 0) {
+            base = normalized.substring(0, markerIndex);
+            String revPart = normalized.substring(markerIndex + FORK_MARKER.length());
+            if (!revPart.matches("[0-9]+")) return null;
+            try {
+                revision = Integer.parseInt(revPart);
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+        String[] parts = base.split("\\.", -1);
         if (parts.length != 3) return null;
-        int[] version = new int[3];
+        int[] version = new int[4];
         try {
-            for (int i = 0; i < parts.length; i++) {
+            for (int i = 0; i < 3; i++) {
                 if (!parts[i].matches("[0-9]+")) return null;
                 version[i] = Integer.parseInt(parts[i]);
             }
         } catch (NumberFormatException e) {
             return null;
         }
+        version[3] = revision;
         return version;
     }
 
@@ -74,6 +96,16 @@ public class Github {
     }
 
     public static JSONObject getAsset(JSONObject release, String name) {
+        return getAsset(release, name, null);
+    }
+
+    public static JSONObject getAsset(JSONObject release, String name, String fallbackName) {
+        JSONObject primary = findAsset(release, name);
+        if (primary != null || fallbackName == null || fallbackName.isEmpty()) return primary;
+        return findAsset(release, fallbackName);
+    }
+
+    private static JSONObject findAsset(JSONObject release, String name) {
         JSONArray assets = release.optJSONArray("assets");
         if (assets == null) return null;
         for (int i = 0; i < assets.length(); i++) {

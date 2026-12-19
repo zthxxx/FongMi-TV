@@ -135,23 +135,24 @@ public class Updater {
         try {
             String abi = PackageAbi.get().replace('-', '_');
             String filename = BuildConfig.FLAVOR + "-" + abi + ".apk";
-            JSONObject release = Github.getUpdate(new JSONArray(OkHttp.string(Github.getReleases())), BuildConfig.VERSION_NAME, filename);
+            String fallbackFilename = BuildConfig.FLAVOR + "-universal.apk";
+            JSONObject release = Github.getUpdate(new JSONArray(OkHttp.string(Github.getReleases())), BuildConfig.VERSION_NAME, filename, fallbackFilename);
             if (release == null) {
                 App.post(() -> checking = false);
                 return;
             }
-            prepareRelease(release, filename);
+            prepareRelease(release, filename, fallbackFilename);
         } catch (Exception e) {
             e.printStackTrace();
             App.post(() -> checking = false);
         }
     }
 
-    private void prepareRelease(JSONObject release, String filename) throws IOException {
+    private void prepareRelease(JSONObject release, String filename, String fallbackFilename) throws IOException {
         String tag = release.optString("tag_name");
         String name = tag.startsWith("v") ? tag.substring(1) : tag;
         String desc = Github.getNotes(release.optString("body"), BuildConfig.FLAVOR);
-        JSONObject asset = Github.getAsset(release, filename);
+        JSONObject asset = Github.getAsset(release, filename, fallbackFilename);
         UpdatePackage update = new UpdatePackage(name, asset.optString("browser_download_url"), asset.optLong("size"), asset.isNull("digest") ? "" : asset.optString("digest"));
         File cached = verifyCachedApk(update);
         App.post(() -> onReleaseChecked(update, desc, cached));

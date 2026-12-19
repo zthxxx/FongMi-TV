@@ -10,9 +10,12 @@ node_modules/
 
 *.jks
 *.properties
+!gradle.properties
+!version.properties
 !runtime/gradle.properties
 lib-*.aar
 /Release/
+/dist/
 /docs/
 
 AGENTS.md
@@ -30,6 +33,10 @@ SKILL.*.md
 .codex-remote-attachments/
 
 **/src/test*/
+!app/src/test/
+!app/src/test/**
+!catvod/src/test/
+!catvod/src/test/**
 **/src/androidTest*/
 tests/
 __tests__/

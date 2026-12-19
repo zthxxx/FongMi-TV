@@ -31,8 +31,9 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.extractor.ExtractorsFactory;
 import androidx.media3.extractor.mkv.CompatCueIndex;
-import androidx.media3.extractor.mkv.MatroskaExtractor;
-import androidx.media3.extractor.text.SubtitleParser;
+
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegSubtitleExtractorsFactory;
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegSubtitleSourceKt;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.player.media.ConcatenatingUrl;
@@ -177,17 +178,18 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
 
     private MediaSource.Factory createMediaSourceFactory(MediaItem mediaItem, SubtitleTranscript transcript) {
         ExtractorsFactory extractorsFactory = createDefaultExtractorsFactory();
-        SubtitleParser.Factory subtitleParserFactory;
+        DataSource.Factory dataSourceFactory = createDataSourceFactoryForMediaItem(mediaItem);
+        MediaSource.Factory factory;
         if (libassPlaybackSession.isAvailable()) {
             LibassPlaybackSession.MediaComponents components = libassPlaybackSession.createMediaComponentsForSource(extractorsFactory, transcript);
-            extractorsFactory = components.extractorsFactory;
-            subtitleParserFactory = components.subtitleParserFactory;
+            factory = new DefaultMediaSourceFactory(dataSourceFactory, components.extractorsFactory)
+                    .setSubtitleParserFactory(components.subtitleParserFactory);
         } else {
-            subtitleParserFactory = new SubtitleTranscriptParserFactory(transcript);
+            // Route ASS/SSA (libass), PGS, VobSub and DVB subtitles through NextLib's native renderer
+            // while preserving Media3's parser for standard text formats.
+            DefaultMediaSourceFactory defaultFactory = new DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory);
+            factory = FfmpegSubtitleSourceKt.withFfmpegSubtitles(defaultFactory, dataSourceFactory);
         }
-        DataSource.Factory dataSourceFactory = createDataSourceFactoryForMediaItem(mediaItem);
-        MediaSource.Factory factory = new DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
-                .setSubtitleParserFactory(subtitleParserFactory);
         return new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory);
     }
 
@@ -196,7 +198,7 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
         return new ContentTypeResolvingMediaSource.Factory(new DefaultMediaSourceFactory(dataSource, extractors), dataSource);
     }
 
-    private static DefaultExtractorsFactory createDefaultExtractorsFactory() {
-        return new DefaultExtractorsFactory();
+    private static ExtractorsFactory createDefaultExtractorsFactory() {
+        return new FfmpegSubtitleExtractorsFactory(new DefaultExtractorsFactory());
     }
 }

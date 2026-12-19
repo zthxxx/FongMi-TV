@@ -22,8 +22,11 @@ dependencyResolutionManagement {
 
 include ':app'
 include ':catvod'
-include ':chaquo'
-include ':nodejs'
-include ':quickjs'
-include ':thunder'
+// Pass -PappOnly=true to skip standalone runtime modules (avoids NDK/CMake/Chaquopy setup when only building :app).
+if (!providers.gradleProperty('appOnly').map { it.toBoolean() }.getOrElse(false)) {
+    include ':chaquo'
+    include ':nodejs'
+    include ':quickjs'
+    include ':thunder'
+}
 rootProject.name = "TV"
