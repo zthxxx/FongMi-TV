@@ -229,7 +229,9 @@ async function cmdPublish(args: string[]): Promise<void> {
   }
 
   await $`git tag -a ${tag} -m ${`Release ${versionName}`}`.cwd(REPO_ROOT);
-  await $`git push origin main ${tag}`.cwd(REPO_ROOT);
+  // Push branch before tag so GitHub Actions registers any workflow updates before evaluating the tag push.
+  await $`git push origin main`.cwd(REPO_ROOT);
+  await $`git push origin ${tag}`.cwd(REPO_ROOT);
 
   console.log(`Pushed main and tag ${tag}. GitHub Actions will build APKs and publish the Release.`);
 }
